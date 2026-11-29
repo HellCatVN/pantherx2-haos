@@ -116,13 +116,13 @@ jobs:
           key: haos-cc-panther-x2
 
       - name: make defconfig (trong builder container chính chủ)
-        uses: "./.github/actions/haos-builder-command"
+        uses: "./overlay/.github/actions/haos-builder-command"
         with:
           image: ${{ needs.prepare.outputs.image_tag }}
           command: make panther_x2_defconfig
 
       - name: Build
-        uses: "./.github/actions/haos-builder-command"
+        uses: "./overlay/.github/actions/haos-builder-command"
         with:
           image: ${{ needs.prepare.outputs.image_tag }}
           command: make
