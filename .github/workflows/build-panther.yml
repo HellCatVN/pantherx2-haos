@@ -1,21 +1,24 @@
 name: Build panther-x2 HAOS
 
-# Build HAOS từ source cho Panther X2 — chạy buildroot TRỰC TIẾP trên runner
-# Linux x86_64 (môi trường supported chính chủ: loop device + docker native).
-# Cross-compile aarch64 target. Trigger tay từ tab Actions. Public repo = miễn phí.
-#
-# Kiến trúc merge (giống HAOS-CN): official 18.4 nền + HAOS-CN buildroot-external
-# + overlay panther-x2 của repo này (firmware AP6212/panther,x2 + regdom VN).
+# Build HAOS từ source cho Panther X2 — buildroot trực tiếp trên runner Linux x86_64.
+# Kiến trúc merge (đúng cách HAOS-CN tự build):
+#   official home-assistant/operating-system (18.4)  ← nền có Makefile + buildroot submodule
+#   + ha-china/HAOS-CN buildroot-external (nếu chọn)  ← machine panther/x2 + kernel config + DTS
+#   + overlay của repo này                            ← firmware AP6212/panther,x2 + regdom VN
 
 on:
   workflow_dispatch:
     inputs:
       base:
-        description: "Base repo: official | haos-cn"
+        description: "External source: official | haos-cn"
         required: true
         default: "haos-cn"
-      ref:
-        description: "Branch/tag của base (official dùng tag như 18.4)"
+      official_ref:
+        description: "Tag/branch của official operating-system"
+        required: true
+        default: "18.4"
+      haoscn_ref:
+        description: "Branch của HAOS-CN"
         required: true
         default: "main"
 
@@ -31,11 +34,11 @@ jobs:
           sudo docker image prune -af || true
           df -h /
 
-      - name: Checkout base HAOS
+      - name: Checkout official operating-system (nền build)
         uses: actions/checkout@v4
         with:
-          repository: ${{ inputs.base == 'official' && 'home-assistant/operating-system' || 'ha-china/HAOS-CN' }}
-          ref: ${{ inputs.ref }}
+          repository: home-assistant/operating-system
+          ref: ${{ inputs.official_ref }}
           submodules: recursive
           fetch-depth: 1
           path: os
@@ -45,10 +48,26 @@ jobs:
         with:
           path: overlay
 
-      - name: Áp machine overlay panther-x2
+      - name: Checkout HAOS-CN buildroot-external
+        if: inputs.base == 'haos-cn'
+        uses: actions/checkout@v4
+        with:
+          repository: ha-china/HAOS-CN
+          ref: ${{ inputs.haoscn_ref }}
+          fetch-depth: 1
+          path: haoscn
+
+      - name: Merge HAOS-CN buildroot-external vào official
+        if: inputs.base == 'haos-cn'
         run: |
           set -e
-          # board theo convention HAOS-CN: board/panther/x2 (defconfig tham chiếu path này)
+          # copy đè toàn bộ external tree của HAOS-CN lên official (đúng cách Builder.yml của họ)
+          cp -rf haoscn/buildroot-external/. os/buildroot-external/
+          echo "Merged:"; ls os/buildroot-external/board/panther/x2
+
+      - name: Áp overlay panther-x2 (firmware + regdom + defconfig)
+        run: |
+          set -e
           rm -rf os/buildroot-external/board/panther/x2
           mkdir -p os/buildroot-external/board/panther
           cp -r overlay/haos-machine/board/panther-x2 os/buildroot-external/board/panther/x2
@@ -57,7 +76,6 @@ jobs:
           cp overlay/haos-machine/configs/panther_x2_defconfig os/buildroot-external/configs/
           grep -q panther_firmware os/buildroot-external/Config.in || \
             echo 'source "$BR2_EXTERNAL_HAOS_PATH/package/panther_firmware/Config.in"' >> os/buildroot-external/Config.in
-          # external.mk chính chủ đã wildcard-include package/*/*.mk — không cần GENTARGETS
           echo "Overlay applied:"; ls os/buildroot-external/board/panther/x2
 
       - name: Install build deps (danh sách = Dockerfile chính chủ)
