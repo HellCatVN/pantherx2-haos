@@ -120,4 +120,4 @@ jobs:
         with:
           name: haos-panther-x2-${{ github.run_number }}
           path: out/
-          if-no-files-found: always()
+          if-no-files-found: ignore
