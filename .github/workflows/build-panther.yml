@@ -115,6 +115,13 @@ jobs:
           path: /mnt/cache/cc
           key: haos-cc-panther-x2
 
+      - name: Debug /build trước khi make
+        run: |
+          ls -la "$GITHUB_WORKSPACE/os" | head -8
+          ls "$GITHUB_WORKSPACE/os/buildroot-external/configs/" | grep -i panther
+          docker run --rm -v "$GITHUB_WORKSPACE/os":/build --entrypoint /bin/sh haos-panther-builder -c \
+            'ls /build | head; ls /build/buildroot-external/configs/ | grep -i panther; head -3 /build/Makefile; pwd'
+
       - name: make defconfig (trong builder container chính chủ)
         uses: "./overlay/.github/actions/haos-builder-command"
         with:
