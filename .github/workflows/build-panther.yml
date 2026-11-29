@@ -65,6 +65,14 @@ jobs:
       - name: Build builder image (Dockerfile.builder của overlay)
         run: cd overlay && docker build -t haos-panther-builder -f build/Dockerfile.builder build/
 
+      - name: Debug builder image (arch + bash binary)
+        run: |
+          docker image inspect haos-panther-builder --format 'image: {{.Os}}/{{.Architecture}}'
+          docker run --rm --entrypoint /bin/sh haos-panther-builder -c \
+            'uname -m; echo "bash bytes:"; od -An -tx1 -N8 /usr/bin/bash; \
+             readelf -h /usr/bin/bash 2>&1 | grep -E "Class|Machine|Type" | head -3; \
+             /usr/bin/bash -c "echo EXEC-OK" 2>&1 | head -2'
+
       - name: Build HAOS panther-x2
         run: |
           docker run --rm --privileged --entrypoint /bin/bash \
