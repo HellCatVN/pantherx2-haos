@@ -59,6 +59,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Init entry
+COPY scripts/entry.sh /usr/sbin/
+ENTRYPOINT ["/usr/sbin/entry.sh"]
 
 # Get buildroot
 WORKDIR /build
