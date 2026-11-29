@@ -30,9 +30,8 @@ mkdir -p "$OUT/from-source"
 
 # Tất cả thao tác source tree chạy INSIDE container (volume VM-local)
 log "Bắt đầu: clone + merge + overlay + make (chạy trong container arm64)..."
-docker run --rm --platform linux/arm64 --entrypoint "" \
-    -v "$VOL":/build \
-    -v "$VOL"-cache:/cache \
+docker run --rm --platform linux/arm64 --entrypoint "" --privileged \
+    -v "$VOL":/build -v "$VOL"-cache:/cache \
     -v "$REPO/haos-machine":/overlay:ro \
     -v "$OUT/from-source":/out \
     -e BASE="$BASE" -e OFFICIAL_REF="$OFFICIAL_REF" -e HAOSCN_REF="$HAOSCN_REF" \
