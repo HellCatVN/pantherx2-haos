@@ -1,3 +1,1 @@
-console=ttyS2,1500000n8 console=tty0
-
-cfg80211.ieee80211_regdom=VN
+console=ttyS2,1500000n8 console=tty0 cfg80211.ieee80211_regdom=VN
