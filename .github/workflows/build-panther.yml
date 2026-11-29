@@ -3,6 +3,9 @@ name: Build panther-x2 HAOS
 # Build HAOS từ source cho Panther X2 — runner x86_64 cross-compile aarch64
 # (giống upstream home-assistant/operating-system: ubuntu-22.04, Docker builder)
 # Trigger tay từ tab Actions. Public repo = miễn phí.
+#
+# Kiến trúc merge (giống HAOS-CN): official 18.4 nền + HAOS-CN buildroot-external
+# + overlay panther-x2 của repo này (firmware AP6212/panther,x2 + regdom VN).
 
 on:
   workflow_dispatch:
@@ -45,24 +48,29 @@ jobs:
       - name: Áp machine overlay panther-x2
         run: |
           set -e
-          cp -r overlay/haos-machine/board/panther-x2 os/buildroot-external/board/panther-x2
-          cp -r overlay/haos-machine/buildroot-external/package/panther_firmware os/buildroot-external/package/
+          # board theo convention HAOS-CN: board/panther/x2 (defconfig tham chiếu path này)
+          rm -rf os/buildroot-external/board/panther/x2
+          mkdir -p os/buildroot-external/board/panther
+          cp -r overlay/haos-machine/board/panther-x2 os/buildroot-external/board/panther/x2
+          cp -r overlay/haos-machine/buildroot-external/package/panther_firmware \
+                os/buildroot-external/package/
           cp overlay/haos-machine/configs/panther_x2_defconfig os/buildroot-external/configs/
           grep -q panther_firmware os/buildroot-external/Config.in || \
             echo 'source "$BR2_EXTERNAL_HAOS_PATH/package/panther_firmware/Config.in"' >> os/buildroot-external/Config.in
-          if [ -f os/buildroot-external/external.mk ]; then
-            grep -q panther_firmware os/buildroot-external/external.mk || \
-              echo "\$(eval \$(\$(call GENTARGETS,package,panther_firmware)))" >> os/buildroot-external/external.mk
-          fi
-          echo "Overlay applied:"; ls os/buildroot-external/board/panther-x2
+          # external.mk chính chủ đã wildcard-include package/*/*.mk — không cần GENTARGETS
+          echo "Overlay applied:"; ls os/buildroot-external/board/panther/x2
 
-      - name: Build builder image (Dockerfile chính chủ)
-        run: cd os && docker build -t haos-panther-builder .
+      # HAOS-CN KHÔNG có Dockerfile — dùng Dockerfile.builder của overlay
+      # (lấy từ official operating-system, multi-arch debian + docker-ce + build tools)
+      - name: Build builder image (Dockerfile.builder của overlay)
+        run: cd overlay && docker build -t haos-panther-builder -f build/Dockerfile.builder build/
 
       - name: Build HAOS panther-x2
         run: |
           docker run --rm --privileged \
-            -v "$PWD/os":/build -v panther-build-cache:/cache \
+            -v "$GITHUB_WORKSPACE/os":/build \
+            -v panther-build-cache:/cache \
+            -v /var/run/docker.sock:/var/run/docker.sock \
             haos-panther-builder \
             bash -c "make panther_x2_defconfig && make -j\$(nproc)"
 
