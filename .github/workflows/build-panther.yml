@@ -7,6 +7,9 @@ name: Build panther-x2 HAOS
 #   build:   docker run --privileged với BUILDER_UID/GID + /mnt/cache + /mnt/output
 # Cross-compile aarch64 trên runner x86_64. Public repo = miễn phí.
 
+permissions:
+  contents: read
+  packages: write
 on:
   workflow_dispatch:
     inputs:
@@ -40,14 +43,14 @@ jobs:
       - name: Build + push builder image lên GHCR
         run: |
           cd os
-          IMAGE="ghcr.io/${{ github.repository_owner }}/haos-panther-builder:v${{ inputs.official_ref }}"
+          IMAGE="ghcr.io/hellcatvn/haos-panther-builder:v${{ inputs.official_ref }}"
           docker build -t "$IMAGE" .
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
           docker push "$IMAGE"
 
       - name: Set image tag output
         id: builder_image
-        run: echo "tag=ghcr.io/${{ github.repository_owner }}/haos-panther-builder:v${{ inputs.official_ref }}" >> "$GITHUB_OUTPUT"
+        run: echo "tag=ghcr.io/hellcatvn/haos-panther-builder:v${{ inputs.official_ref }}" >> "$GITHUB_OUTPUT"
 
   build:
     runs-on: ubuntu-22.04
