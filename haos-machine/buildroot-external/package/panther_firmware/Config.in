@@ -1,0 +1,8 @@
+config BR2_PACKAGE_PANTHER_FIRMWARE
+	bool "Broadcom BCM43430 (AP6212) WiFi firmware cho Panther X2"
+	help
+	  Firmware + NVRAM board-specific cho WiFi SDIO của Panther X2.
+	  brcmfmac load file theo DT root compatible "panther,x2":
+	    brcmfmac43430-sdio.panther,x2.{bin,txt,clm_blob}
+	  linux-firmware mainline KHÔNG có bộ này (đã kiểm tra 2026-11) —
+	  NVRAM extract từ rootfs HAOS của WaxGourd (xem NOTICE.md).

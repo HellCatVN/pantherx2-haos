@@ -1,0 +1,8 @@
+# binary images lớn — không commit
+*.img
+*.img.xz
+*.img.gz
+*.raucb
+output/
+haos-build/
+*.sha256.tmp
