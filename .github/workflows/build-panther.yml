@@ -1,15 +1,14 @@
 name: Build panther-x2 HAOS
 
-# Build HAOS từ source cho Panther X2 — replica CHÍNH XÁC CI upstream
-# (home-assistant/operating-system .github/workflows/build.yaml):
-#   prepare: docker build builder image (Dockerfile + entry.sh chính thức —
-#            entry.sh khởi động dockerd vfs nội bộ cho hassio assembly)
-#   build:   docker run --privileged với BUILDER_UID/GID + /mnt/cache + /mnt/output
-# Cross-compile aarch64 trên runner x86_64. Public repo = miễn phí.
+# Build HAOS từ source cho Panther X2 — buildroot chạy TRỰC TIẾP trên runner
+# Linux x86_64 (native: loop device + docker cho hassio assembly hoạt động đầy đủ).
+# Cross-compile aarch64 target.
+#
+# Kiến trúc merge (đúng cách HAOS-CN tự build):
+#   official home-assistant/operating-system (18.4)  ← nền có Makefile + buildroot submodule
+#   + ha-china/HAOS-CN buildroot-external            ← machine panther/x2 + kernel config + DTS
+#   + overlay của repo này                           ← firmware AP6212/panther,x2 + regdom VN
 
-permissions:
-  contents: read
-  packages: write
 on:
   workflow_dispatch:
     inputs:
@@ -26,47 +25,23 @@ on:
         required: true
         default: "main"
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
-  prepare:
-    runs-on: ubuntu-22.04
-    outputs:
-      image_tag: ${{ steps.builder_image.outputs.tag }}
-    steps:
-      - name: Checkout official (lấy Dockerfile + entry.sh chính chủ)
-        uses: actions/checkout@v4
-        with:
-          repository: home-assistant/operating-system
-          ref: ${{ inputs.official_ref }}
-          fetch-depth: 1
-          path: os
-
-      - name: Build + push builder image lên GHCR
-        run: |
-          cd os
-          IMAGE="ghcr.io/hellcatvn/haos-panther-builder:v${{ inputs.official_ref }}"
-          docker build -t "$IMAGE" .
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          docker push "$IMAGE"
-
-      - name: Set image tag output
-        id: builder_image
-        run: echo "tag=ghcr.io/hellcatvn/haos-panther-builder:v${{ inputs.official_ref }}" >> "$GITHUB_OUTPUT"
-
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
-    needs: prepare
     steps:
-      - name: Free space on build drive (theo upstream)
+      - name: Free disk space (buildroot cần ~20GB+)
         run: |
-          df -h
-          sudo rm -rf /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache/CodeQL || true
-          sudo mkdir -p /mnt/cache /mnt/output
-          sudo chown -R "$(id -u):$(id -g)" /mnt/cache /mnt/output
-          ln -sf /mnt/output "$GITHUB_WORKSPACE/output"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup || true
+          sudo docker image prune -af || true
           df -h /
 
-      - name: Checkout base HAOS
+      - name: Checkout official operating-system (nền build)
         uses: actions/checkout@v4
         with:
           repository: home-assistant/operating-system
@@ -109,39 +84,32 @@ jobs:
             echo 'source "$BR2_EXTERNAL_HAOS_PATH/package/panther_firmware/Config.in"' >> os/buildroot-external/Config.in
           echo "Overlay applied:"; ls os/buildroot-external/board/panther/x2
 
-      - name: Restore ccache
-        uses: actions/cache/restore@v4
-        with:
-          path: /mnt/cache/cc
-          key: haos-cc-panther-x2
-
-      - name: Debug /build trước khi make
+      - name: Install build deps (danh sách = Dockerfile chính chủ)
         run: |
-          ls -la "$GITHUB_WORKSPACE/os" | head -8
-          ls "$GITHUB_WORKSPACE/os/buildroot-external/configs/" | grep -i panther
-          docker run --rm -v "$GITHUB_WORKSPACE/os":/build --entrypoint /bin/sh haos-panther-builder -c \
-            'ls /build | head; ls /build/buildroot-external/configs/ | grep -i panther; head -3 /build/Makefile; pwd'
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            automake bash bc binutils build-essential bzip2 cpio e2fsprogs file \
+            git graphviz help2man jq make ncurses-dev openssh-client patch perl pigz \
+            python3 python3-matplotlib python-is-python3 qemu-utils rsync skopeo \
+            sudo texinfo unzip vim wget zip
 
-      - name: make defconfig (trong builder container chính chủ)
-        uses: "./overlay/.github/actions/haos-builder-command"
-        with:
-          image: ${{ needs.prepare.outputs.image_tag }}
-          command: make panther_x2_defconfig
-
-      - name: Build
-        uses: "./overlay/.github/actions/haos-builder-command"
-        with:
-          image: ${{ needs.prepare.outputs.image_tag }}
-          command: make
+      - name: Build HAOS panther-x2 (native trên runner Linux)
+        run: |
+          set -o pipefail
+          sudo mkdir -p /cache/dl /cache/cc
+          sudo chmod 777 /cache /cache/dl /cache/cc
+          cd os
+          make panther_x2_defconfig
+          make -j"$(nproc)" 2>&1 | tee build.log | tail -5
 
       - name: Collect outputs
         run: |
           mkdir -p out
-          find os/output/images /mnt/output/images -type f \
+          find os/output/images os/buildroot/output/images -type f \
             \( -name "*.img.xz" -o -name "*.img" -o -name "*.raucb" -o -name "u-boot*" \) \
             -exec cp {} out/ \; 2>/dev/null || true
-          cp os/build.log out/ 2>/dev/null || true
           ls -la out/
+          cp os/build.log out/ 2>/dev/null || true
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -149,10 +117,3 @@ jobs:
           name: haos-panther-x2-${{ github.run_number }}
           path: out/
           if-no-files-found: warn
-
-      - name: Save ccache
-        uses: actions/cache/save@v4
-        if: always()
-        with:
-          path: /mnt/cache/cc
-          key: haos-cc-panther-x2-${{ github.run_number }}
