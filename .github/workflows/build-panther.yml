@@ -89,6 +89,10 @@ jobs:
 
       - name: Build HAOS panther-x2
         run: |
+          set -o pipefail
+          # defconfig tham chiếu /cache/dl + /cache/cc (BR2_DL_DIR/BR2_CCACHE_DIR)
+          sudo mkdir -p /cache/dl /cache/cc
+          sudo chmod 777 /cache /cache/dl /cache/cc
           cd os
           make panther_x2_defconfig
           make -j"$(nproc)" 2>&1 | tee build.log | tail -5
