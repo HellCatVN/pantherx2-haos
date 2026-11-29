@@ -84,11 +84,11 @@ jobs:
             echo 'source "$BR2_EXTERNAL_HAOS_PATH/package/panther_firmware/Config.in"' >> os/buildroot-external/Config.in
           echo "Overlay applied:"; ls os/buildroot-external/board/panther/x2
 
-      - name: Install build deps (danh sách = Dockerfile chính chủ)
+      - name: Install build deps (danh sách = Dockerfile chính chủ + flex/bison cho u-boot dtc)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            automake bash bc binutils build-essential bzip2 cpio e2fsprogs file \
+            automake bash bc binutils build-essential bzip2 cpio e2fsprogs file flex bison \
             git graphviz help2man jq make ncurses-dev openssh-client patch perl pigz \
             python3 python3-matplotlib python-is-python3 qemu-utils rsync skopeo \
             sudo texinfo unzip vim wget zip
@@ -100,7 +100,11 @@ jobs:
           sudo chmod 777 /cache /cache/dl /cache/cc
           cd os
           make panther_x2_defconfig
-          make -j"$(nproc)" 2>&1 | tee build.log | tail -5
+          make -j"$(nproc)" 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          echo "=== MAKE EXIT: $rc ==="
+          grep -nE "Error [0-9]|error:|FATAL" build.log | tail -30 || true
+          exit $rc
 
       - name: Collect outputs
         run: |
@@ -116,4 +120,4 @@ jobs:
         with:
           name: haos-panther-x2-${{ github.run_number }}
           path: out/
-          if-no-files-found: warn
+          if-no-files-found: always()
