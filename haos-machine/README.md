@@ -57,3 +57,16 @@ green chính chủ và giết WiFi** (sự cố 2026-11-29). Hai lựa chọn kh
 2. **Đầy đủ**: đổi `SUPERVISOR_MACHINE=panther-x2` + vận hành mirror OTA riêng
    (`ota/README.md` mục "Mirror đầy đủ"), serve
    `haos_panther-x2-<ver>.raucb` theo đúng schema `{ota}/{version}/...`.
+
+## Defconfig + GitHub Actions
+
+- `configs/panther_x2_defconfig` — defconfig hoàn chỉnh (base từ HAOS-CN):
+  kernel 6.18 + INTREE DTS `rk3566-panther-x2` (qua patch), u-boot defconfig
+  `rock-3c-rk3566` (board RK3566 sibling trong mainline u-boot),
+  `HASSIO_MACHINE=green`, `OS_AGENT_BOARD=panther-x2`,
+  firmware WiFi qua `BR2_PACKAGE_PANTHER_FIRMWARE=y` (đã thay AP6236 sai chip của
+  HAOS-CN — panther-x2 dùng AP6212/BCM43430, verify từ image WaxGourd chạy thật).
+- `.github/workflows/build-panther.yml` — build tự hành trên runner `ubuntu-22.04`
+  x86_64 của GitHub (cross-compile aarch64 — cùng môi trường upstream và HAOS-CN
+  đều build như vậy). Trigger tay: **Actions → Build panther-x2 HAOS → Run workflow**.
+  Public repo = miễn phí. Build đầu tiên sẽ verify toàn bộ overlay.
