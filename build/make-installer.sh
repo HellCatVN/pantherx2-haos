@@ -9,7 +9,7 @@ HAOS_XZ="${1:?usage: make-installer.sh <haos.img.xz> [armbian-base.img.gz]}"
 BASE_GZ="${2:-}"
 WORK="$(mktemp -d /tmp/panther-installer.XXXXXX)"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-OUT_DIR="${OUT_DIR:-$PWD/output}"
+OUT_DIR="${OUT_DIR:-$(cd "$(dirname "$0")/.." && pwd)/output-build}"
 mkdir -p "$OUT_DIR"
 
 [[ -f "$HAOS_XZ" ]] || { echo "Không thấy $HAOS_XZ" >&2; exit 1; }
@@ -30,10 +30,27 @@ BASE_IMG="${BASE_GZ%.gz}"
 # 3. Loop-mount ROOTFS partition, tiêm installer + haos image
 losetup -D || true
 LOOP=$(losetup -f --show -P "$BASE_IMG")
-sleep 1; partprobe "$LOOP" 2>/dev/null || true
-ls "${LOOP}p"* >/dev/null 2>&1 || udevadm settle || true
-ROOTFS="${LOOP}p2"
-[[ -b "$ROOTFS" ]] || { ls "${LOOP}"* ; echo "Không xác định được p2" >&2; exit 1; }
+cleanup() {
+    umount "$MNT" 2>/dev/null || true
+    kpartx -d "$LOOP" 2>/dev/null || true
+    losetup -d "$LOOP" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+# chờ kernel partition scan (race với devtmpfs không udev)
+for _ in $(seq 1 20); do
+    [[ -b "${LOOP}p2" ]] && break
+    partprobe "$LOOP" 2>/dev/null || blockdev --rereadpt "$LOOP" 2>/dev/null || true
+    sleep 1
+done
+if [[ -b "${LOOP}p2" ]]; then
+    ROOTFS="${LOOP}p2"
+else
+    kpartx -av "$LOOP"
+    sleep 2
+    ROOTFS="/dev/mapper/$(basename "$LOOP")p2"
+fi
+[[ -b "$ROOTFS" ]] || { ls -la /dev/mapper/ "${LOOP}"* 2>/dev/null; echo "Không xác định được p2" >&2; exit 1; }
 
 MNT="$WORK/mnt"; mkdir -p "$MNT"
 mount -o rw "$ROOTFS" "$MNT"
