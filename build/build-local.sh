@@ -32,9 +32,9 @@ grep -q panther_firmware "$OS/buildroot-external/Config.in" 2>/dev/null || \
     echo 'source "$BR2_EXTERNAL_HAOS_PATH/package/panther_firmware/Config.in"' \
         >> "$OS/buildroot-external/Config.in"
 
-# 3. Builder image (Dockerfile chính chủ — debian multi-arch)
+# 3. Builder image (Dockerfile.builder — lấy từ operating-system chính chủ, multi-arch)
 log "Build builder image..."
-docker build -q -t haos-panther-builder "$OS"
+docker build -f "$REPO/build/Dockerfile.builder" -t haos-panther-builder "$REPO/build"
 
 # 4. Build (log đầy đủ ghi vào $OS/build.log để iterate)
 log "Bắt đầu make ${DEFCONFIG}_defconfig && make -j\$(nproc) — log: $OS/build.log"

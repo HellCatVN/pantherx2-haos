@@ -6,3 +6,4 @@
 output/
 haos-build/
 *.sha256.tmp
+build-local/
