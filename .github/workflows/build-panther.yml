@@ -97,8 +97,8 @@ jobs:
         run: |
           set -o pipefail
           # output + cache phải nằm trên disk phụ /mnt (~65GB) — workspace chỉ có 14GB
-          sudo mkdir -p /mnt/cache/dl /mnt/cache/cc
-          sudo chown -R "$(id -u):$(id -g)" /mnt/cache
+          sudo mkdir -p /mnt/output /mnt/cache/dl /mnt/cache/cc
+          sudo chown -R "$(id -u):$(id -g)" /mnt/output /mnt/cache
           sudo ln -sfn /mnt/cache /cache
           sudo chmod 777 /cache /cache/dl /cache/cc
           cd os
