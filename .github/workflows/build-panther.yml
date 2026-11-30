@@ -96,9 +96,13 @@ jobs:
       - name: Build HAOS panther-x2 (native trên runner Linux)
         run: |
           set -o pipefail
-          sudo mkdir -p /cache/dl /cache/cc
+          # output + cache phải nằm trên disk phụ /mnt (~65GB) — workspace chỉ có 14GB
+          sudo mkdir -p /mnt/cache/dl /mnt/cache/cc
+          sudo chown -R "$(id -u):$(id -g)" /mnt/cache
+          sudo ln -sfn /mnt/cache /cache
           sudo chmod 777 /cache /cache/dl /cache/cc
           cd os
+          ln -sfn /mnt/output output
           make panther_x2_defconfig
           make -j"$(nproc)" 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
